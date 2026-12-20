@@ -27,7 +27,7 @@ Access Token истек или недействителен. Нужно его �
 ZOHO_CONFIG = {
     'client_id': 'ваш_client_id',
     'client_secret': 'ваш_client_secret',
-    'refresh_token': '1000.9a4f752884ddb8d9e85d655976fbab42.d813a07a575a06fb33693f86e095dd91',
+    'refresh_token': 'your_refresh_token_here',
     # ...
 }
 ```
@@ -69,7 +69,7 @@ curl -X POST "https://accounts.zoho.com/oauth/v2/token" \
   -d "grant_type=refresh_token" \
   -d "client_id=YOUR_CLIENT_ID" \
   -d "client_secret=YOUR_CLIENT_SECRET" \
-  -d "refresh_token=1000.9a4f752884ddb8d9e85d655976fbab42.d813a07a575a06fb33693f86e095dd91"
+  -d "refresh_token=your_refresh_token_here"
 ```
 
 ### Через Python:
@@ -82,7 +82,7 @@ data = {
     "grant_type": "refresh_token",
     "client_id": "YOUR_CLIENT_ID",
     "client_secret": "YOUR_CLIENT_SECRET",
-    "refresh_token": "1000.9a4f752884ddb8d9e85d655976fbab42.d813a07a575a06fb33693f86e095dd91"
+    "refresh_token": "your_refresh_token_here"
 }
 
 response = requests.post(url, data=data)
@@ -104,7 +104,7 @@ print("New Access Token:", result.get('access_token'))
 ZOHO_CONFIG = {
     # ...
     'access_token': 'новый_access_token_здесь',
-    'refresh_token': '1000.9a4f752884ddb8d9e85d655976fbab42.d813a07a575a06fb33693f86e095dd91',
+    'refresh_token': 'your_refresh_token_here',
     # ...
 }
 ```

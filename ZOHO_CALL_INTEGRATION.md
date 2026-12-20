@@ -63,7 +63,7 @@ phone_number = input.Phone.replaceAll("[^0-9]", "");
 
 // Параметры Tikal API
 tikal_url = "http://arielsip.com/api/call/originate";
-api_key = "c18950499e5838743873737478ff1de9";
+api_key = "YOUR_TIKAL_API_KEY";
 
 // Данные запроса
 params = {
@@ -218,17 +218,16 @@ return response;
 
 ### Пример с аутентификацией:
 
-```python
-# В zoho_call_service.py добавьте проверку токена
-@app.route('/api/call/create', methods=['POST'])
-def create_call():
-    # Проверка токена
-    auth_token = request.headers.get('Authorization')
-    if auth_token != 'YOUR_SECRET_TOKEN':
-        return jsonify({'error': 'Unauthorized'}), 401
-    
-    # ... остальной код
+Задайте переменную окружения `CALL_API_SECRET`. Пока она не задана, сервис принимает запросы как раньше. После включения секрета передавайте его в Zoho:
+
+```deluge
+headers = {
+    "Content-Type": "application/json",
+    "X-API-Key": "YOUR_CALL_API_SECRET"
+};
 ```
+
+Также поддерживается заголовок `Authorization: Bearer YOUR_CALL_API_SECRET`. Без верного секрета сервис отвечает `401`.
 
 ---
 

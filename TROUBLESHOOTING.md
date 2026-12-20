@@ -96,7 +96,7 @@ TikalAuthenticationError: Ошибка аутентификации: 401
    client = TikalClient(
        base_url='...',
        username='admin',
-       password='Ariel2023!'
+       password='your_password_here'
    )
    ```
 
