@@ -25,9 +25,12 @@ Railway не может определить, как собрать ваш пр�
 
 ```
 TIKAL_BASE_URL = http://arielsip.com
-TIKAL_API_KEY = c18950499e5838743873737478ff1de9
+TIKAL_API_KEY = YOUR_TIKAL_API_KEY
 TIKAL_FORMAT = json
 PORT = 5000
+# Optional hardening (leave unset to keep current Zoho behavior):
+# CALL_API_SECRET = YOUR_CALL_API_SECRET
+# CORS_ALLOWED_ORIGINS = zoho
 ```
 
 ### Шаг 3: Настройте команду запуска

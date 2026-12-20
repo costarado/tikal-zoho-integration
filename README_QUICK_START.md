@@ -46,7 +46,7 @@ ZOHO_CONFIG = {
     'client_id': 'ваш_client_id',           # Из API Console
     'client_secret': 'ваш_client_secret',  # Из API Console
     'access_token': '...',                  # Обновляется автоматически
-    'refresh_token': '1000.9a4f752884ddb8d9e85d655976fbab42.d813a07a575a06fb33693f86e095dd91',
+    'refresh_token': 'your_refresh_token_here',
     'organization_id': '...',              # Найдется автоматически
     'module': 'Contacts',
 }

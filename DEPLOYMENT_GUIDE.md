@@ -191,7 +191,9 @@ config.py  # ⚠️ НЕ загружайте config.py с секретами!
 ```python
 import os
 
-TIKAL_API_KEY = os.environ.get('TIKAL_API_KEY', 'your-default-key')
+TIKAL_API_KEY = os.environ.get('TIKAL_API_KEY')
+if not TIKAL_API_KEY:
+    raise RuntimeError('TIKAL_API_KEY environment variable is required')
 TIKAL_BASE_URL = os.environ.get('TIKAL_BASE_URL', 'http://arielsip.com')
 ```
 

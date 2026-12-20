@@ -6,20 +6,90 @@ Standalone версия без зависимостей от tikal_client
 
 from flask import Flask, request, jsonify
 from flask_cors import CORS
+import hmac
 import os
 import requests
 import logging
 
 app = Flask(__name__)
-CORS(app)  # Разрешаем запросы из Zoho
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 # Конфигурация из переменных окружения (для production)
 TIKAL_BASE_URL = os.environ.get('TIKAL_BASE_URL', 'http://arielsip.com')
-TIKAL_API_KEY = os.environ.get('TIKAL_API_KEY', 'c18950499e5838743873737478ff1de9')
+TIKAL_API_KEY = os.environ.get('TIKAL_API_KEY')
 TIKAL_FORMAT = os.environ.get('TIKAL_FORMAT', 'json')
+CALL_API_SECRET = os.environ.get('CALL_API_SECRET', '').strip()
+CORS_ALLOWED_ORIGINS = os.environ.get('CORS_ALLOWED_ORIGINS', '').strip()
+
+ZOHO_CORS_ORIGINS = [
+    'https://crm.zoho.com',
+    'https://crm.zoho.eu',
+    'https://crm.zoho.in',
+    'https://crm.zoho.com.au',
+    'https://crm.zoho.jp',
+    'https://crm.zoho.uk',
+    'https://crm.zoho.sa',
+    'https://crm.zohocloud.ca',
+    'https://crm.zoho.com.cn',
+]
+
+
+def _configure_cors(flask_app):
+    """Keep wildcard CORS unless CORS_ALLOWED_ORIGINS is set."""
+    if not CORS_ALLOWED_ORIGINS or CORS_ALLOWED_ORIGINS == '*':
+        CORS(flask_app)
+        return
+    if CORS_ALLOWED_ORIGINS.lower() == 'zoho':
+        CORS(flask_app, origins=ZOHO_CORS_ORIGINS)
+        return
+    origins = [origin.strip() for origin in CORS_ALLOWED_ORIGINS.split(',') if origin.strip()]
+    CORS(flask_app, origins=origins or ZOHO_CORS_ORIGINS)
+
+
+def _secrets_match(provided, expected):
+    if not provided or not expected:
+        return False
+    provided_bytes = provided.encode('utf-8')
+    expected_bytes = expected.encode('utf-8')
+    if len(provided_bytes) != len(expected_bytes):
+        return False
+    return hmac.compare_digest(provided_bytes, expected_bytes)
+
+
+def _extract_request_secret():
+    header_key = (request.headers.get('X-API-Key') or '').strip()
+    if header_key:
+        return header_key
+    auth_header = (request.headers.get('Authorization') or '').strip()
+    if auth_header.lower().startswith('bearer '):
+        return auth_header[7:].strip()
+    return ''
+
+
+def require_call_api_auth():
+    """If CALL_API_SECRET is unset, keep the previous unauthenticated behavior."""
+    if not CALL_API_SECRET:
+        return None
+    if _secrets_match(_extract_request_secret(), CALL_API_SECRET):
+        return None
+    return jsonify({
+        'success': False,
+        'error': 'Unauthorized'
+    }), 401
+
+
+def require_tikal_api_key():
+    if TIKAL_API_KEY:
+        return TIKAL_API_KEY
+    raise RuntimeError('TIKAL_API_KEY environment variable is required')
+
+
+_configure_cors(app)
+
+if not TIKAL_API_KEY:
+    raise RuntimeError('TIKAL_API_KEY environment variable is required')
 
 
 def call_tikal_api(endpoint, params):
@@ -36,7 +106,7 @@ def call_tikal_api(endpoint, params):
     url = f"{TIKAL_BASE_URL}{endpoint}"
     
     # Добавляем обязательные параметры
-    params['api_key'] = TIKAL_API_KEY
+    params['api_key'] = require_tikal_api_key()
     params['format'] = TIKAL_FORMAT
     
     try:
@@ -91,7 +161,17 @@ def create_call():
         "custom2": "campaign_456"
     }
     """
+    auth_error = require_call_api_auth()
+    if auth_error:
+        return auth_error
+
     try:
+        if not TIKAL_API_KEY:
+            return jsonify({
+                'success': False,
+                'error': 'TIKAL_API_KEY environment variable is required'
+            }), 500
+
         data = request.get_json()
         
         if not data:
@@ -172,6 +252,12 @@ def create_call():
 def call_status():
     """Проверка статуса сервиса"""
     try:
+        if not TIKAL_API_KEY:
+            return jsonify({
+                'status': 'error',
+                'error': 'TIKAL_API_KEY environment variable is required'
+            }), 500
+
         # Простая проверка подключения к Tikal API
         test_params = {'format': TIKAL_FORMAT}
         result = call_tikal_api('/api/call/get_incoming', test_params)

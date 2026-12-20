@@ -98,7 +98,7 @@ agent_id = input.Agent_ID;
 phone_number = input.Phone.replaceAll("[^0-9]", "");
 
 tikal_url = "http://arielsip.com/api/call/originate";
-api_key = "c18950499e5838743873737478ff1de9";
+api_key = "YOUR_TIKAL_API_KEY";
 
 params = {
     "api_key": api_key,

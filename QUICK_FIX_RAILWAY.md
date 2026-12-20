@@ -19,7 +19,7 @@
 3. Добавьте:
    ```
    TIKAL_BASE_URL = http://arielsip.com
-   TIKAL_API_KEY = c18950499e5838743873737478ff1de9
+   TIKAL_API_KEY = YOUR_TIKAL_API_KEY
    TIKAL_FORMAT = json
    ```
 

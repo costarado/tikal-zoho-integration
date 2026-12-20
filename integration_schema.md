@@ -158,10 +158,10 @@
 ```python
 TIKAL_CONFIG = {
     'base_url': 'https://arielsip.com',
-    'username': 'admin',
-    'password': 'Ariel2023!',
-    'access_token': '1000.9661791f8c394fce7ae77e3cd80df48d.ea2f75c8aac81c64f040fd53e47e2e36',
-    'refresh_token': '1000.9a4f752884ddb8d9e85d655976fbab42.d813a07a575a06fb33693f86e095dd91',
+    'username': 'your_username',
+    'password': 'your_password_here',
+    'access_token': 'your_access_token_here',
+    'refresh_token': 'your_refresh_token_here',
     'timeout': 30,
     'retry_attempts': 3,
     'retry_delay': 1

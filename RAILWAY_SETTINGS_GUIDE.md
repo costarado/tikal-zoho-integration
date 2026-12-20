@@ -20,9 +20,12 @@ https://railway.com/project/d13ce5e2-287b-4f07-9803-a4a001af2b4a/service/9e82976
 
 ```
 TIKAL_BASE_URL = http://arielsip.com
-TIKAL_API_KEY = c18950499e5838743873737478ff1de9
+TIKAL_API_KEY = YOUR_TIKAL_API_KEY
 TIKAL_FORMAT = json
 PORT = 5000
+# Optional:
+# CALL_API_SECRET = YOUR_CALL_API_SECRET
+# CORS_ALLOWED_ORIGINS = zoho
 ```
 
 **Как добавить:**

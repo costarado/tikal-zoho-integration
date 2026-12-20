@@ -23,6 +23,8 @@ request_body = {
 };
 
 // Заголовки запроса
+// Если в Railway задан CALL_API_SECRET, добавьте:
+// "X-API-Key": "YOUR_CALL_API_SECRET"
 headers = {
     "Content-Type": "application/json"
 };

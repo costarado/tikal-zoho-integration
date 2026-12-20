@@ -9,6 +9,8 @@ ENV (Railway Variables):
 TIKAL_BASE_URL
 TIKAL_API_KEY
 TIKAL_FORMAT (optional, default json)
+CALL_API_SECRET (optional; when set, POST /api/call/create requires X-API-Key or Authorization: Bearer)
+CORS_ALLOWED_ORIGINS (optional; unset keeps wildcard CORS, "zoho" locks to Zoho CRM domains)
 
 ZOHO_ACCOUNTS_DOMAIN (default https://accounts.zoho.com)
 ZOHO_API_DOMAIN      (default https://www.zohoapis.com)
@@ -19,6 +21,8 @@ ZOHO_REFRESH_TOKEN
 
 from flask import Flask, request, jsonify, render_template_string
 from flask_cors import CORS
+import hashlib
+import hmac
 import os
 import sys
 import io
@@ -38,7 +42,6 @@ except ImportError as e:
     sys.exit(1)
 
 app = Flask(__name__)
-CORS(app)  # ok: service + /dial are same origin on Railway
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -49,6 +52,100 @@ logger = logging.getLogger(__name__)
 TIKAL_BASE_URL = os.environ.get("TIKAL_BASE_URL", "http://arielsip.com")
 TIKAL_API_KEY = os.environ.get("TIKAL_API_KEY")  # REQUIRED in prod
 TIKAL_FORMAT = os.environ.get("TIKAL_FORMAT", "json")
+CALL_API_SECRET = os.environ.get("CALL_API_SECRET", "").strip()
+CORS_ALLOWED_ORIGINS = os.environ.get("CORS_ALLOWED_ORIGINS", "").strip()
+
+ZOHO_CORS_ORIGINS = [
+    "https://crm.zoho.com",
+    "https://crm.zoho.eu",
+    "https://crm.zoho.in",
+    "https://crm.zoho.com.au",
+    "https://crm.zoho.jp",
+    "https://crm.zoho.uk",
+    "https://crm.zoho.sa",
+    "https://crm.zohocloud.ca",
+    "https://crm.zoho.com.cn",
+]
+
+
+def _configure_cors(flask_app):
+    """Keep wildcard CORS unless CORS_ALLOWED_ORIGINS is set."""
+    if not CORS_ALLOWED_ORIGINS or CORS_ALLOWED_ORIGINS == "*":
+        CORS(flask_app)
+        return
+    if CORS_ALLOWED_ORIGINS.lower() == "zoho":
+        CORS(flask_app, origins=ZOHO_CORS_ORIGINS)
+        return
+    origins = [origin.strip() for origin in CORS_ALLOWED_ORIGINS.split(",") if origin.strip()]
+    CORS(flask_app, origins=origins or ZOHO_CORS_ORIGINS)
+
+
+def _secrets_match(provided, expected):
+    if not provided or not expected:
+        return False
+    provided_bytes = provided.encode("utf-8")
+    expected_bytes = expected.encode("utf-8")
+    if len(provided_bytes) != len(expected_bytes):
+        return False
+    return hmac.compare_digest(provided_bytes, expected_bytes)
+
+
+def _extract_request_secret():
+    header_key = (request.headers.get("X-API-Key") or "").strip()
+    if header_key:
+        return header_key
+    auth_header = (request.headers.get("Authorization") or "").strip()
+    if auth_header.lower().startswith("bearer "):
+        return auth_header[7:].strip()
+    return ""
+
+
+def _issue_dial_token(ttl_seconds=3600):
+    if not CALL_API_SECRET:
+        return ""
+    expires_at = int(time.time()) + ttl_seconds
+    payload = str(expires_at)
+    signature = hmac.new(
+        CALL_API_SECRET.encode("utf-8"),
+        payload.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    return f"{payload}.{signature}"
+
+
+def _valid_dial_token(token):
+    if not CALL_API_SECRET or not token or "." not in token:
+        return False
+    expires_at, signature = token.split(".", 1)
+    try:
+        if int(expires_at) < int(time.time()):
+            return False
+    except ValueError:
+        return False
+    expected = hmac.new(
+        CALL_API_SECRET.encode("utf-8"),
+        expires_at.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    return _secrets_match(signature, expected)
+
+
+def require_call_api_auth():
+    """If CALL_API_SECRET is unset, keep the previous unauthenticated behavior."""
+    if not CALL_API_SECRET:
+        return None
+    if _secrets_match(_extract_request_secret(), CALL_API_SECRET):
+        return None
+    dial_token = (request.headers.get("X-Dial-Token") or "").strip()
+    if _valid_dial_token(dial_token):
+        return None
+    return jsonify({"success": False, "error": "Unauthorized"}), 401
+
+
+_configure_cors(app)
+
+if not TIKAL_API_KEY:
+    raise RuntimeError("TIKAL_API_KEY environment variable is required")
 
 # -----------------------------
 # ZOHO config (from env)
@@ -272,9 +369,14 @@ DIAL_HTML = """
       out.textContent = 'Calling...';
 
       try {
+        const headers = {'Content-Type': 'application/json'};
+        const dialToken = "{{dial_token}}";
+        if (dialToken) {
+          headers['X-Dial-Token'] = dialToken;
+        }
         const r = await fetch('/api/call/create', {
           method: 'POST',
-          headers: {'Content-Type': 'application/json'},
+          headers: headers,
           body: JSON.stringify(payload)
         });
         const data = await r.json().catch(() => ({}));
@@ -301,9 +403,9 @@ def dial_page():
     source_record_id = (request.args.get("recordId") or "").strip()
 
     if source_module not in ALLOWED_MODULES:
-        return render_template_string(DIAL_HTML, error=f"Bad module '{source_module}'. Allowed: {sorted(ALLOWED_MODULES)}"), 400
+        return render_template_string(DIAL_HTML, error=f"Bad module '{source_module}'. Allowed: {sorted(ALLOWED_MODULES)}", dial_token=""), 400
     if not source_record_id:
-        return render_template_string(DIAL_HTML, error="Missing recordId"), 400
+        return render_template_string(DIAL_HTML, error="Missing recordId", dial_token=""), 400
 
     try:
         # resolve contact_id
@@ -318,6 +420,7 @@ def dial_page():
             return render_template_string(
                 DIAL_HTML,
                 error=f"No linked contact found in {source_module}.{CONTACT_LOOKUP_FIELD} for record {source_record_id}",
+                dial_token="",
             ), 400
 
         # load contact phones + name
@@ -353,11 +456,12 @@ def dial_page():
             contact_id=contact_id,
             contact_name=contact_name,
             phones=phones,
+            dial_token=_issue_dial_token(),
         )
 
     except Exception as e:
         logger.error(f"/dial error: {e}", exc_info=True)
-        return render_template_string(DIAL_HTML, error=str(e)), 500
+        return render_template_string(DIAL_HTML, error=str(e), dial_token=""), 500
 
 
 # -----------------------------
@@ -406,6 +510,10 @@ def create_call():
     - custom2 (optional)
     - zoho_contact_id (optional) -> if custom1 empty, goes to custom1
     """
+    auth_error = require_call_api_auth()
+    if auth_error:
+        return auth_error
+
     client = None
     try:
         data = request.get_json(silent=True)

@@ -5,6 +5,8 @@
 
 from flask import Flask, request, jsonify
 from flask_cors import CORS
+import hmac
+import os
 import sys
 import io
 import logging
@@ -20,10 +22,65 @@ except ImportError as e:
     sys.exit(1)
 
 app = Flask(__name__)
-CORS(app)  # Разрешаем запросы из Zoho
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+CALL_API_SECRET = os.environ.get("CALL_API_SECRET", "").strip()
+CORS_ALLOWED_ORIGINS = os.environ.get("CORS_ALLOWED_ORIGINS", "").strip()
+ZOHO_CORS_ORIGINS = [
+    "https://crm.zoho.com",
+    "https://crm.zoho.eu",
+    "https://crm.zoho.in",
+    "https://crm.zoho.com.au",
+    "https://crm.zoho.jp",
+    "https://crm.zoho.uk",
+    "https://crm.zoho.sa",
+    "https://crm.zohocloud.ca",
+    "https://crm.zoho.com.cn",
+]
+
+
+def _configure_cors(flask_app):
+    if not CORS_ALLOWED_ORIGINS or CORS_ALLOWED_ORIGINS == "*":
+        CORS(flask_app)
+        return
+    if CORS_ALLOWED_ORIGINS.lower() == "zoho":
+        CORS(flask_app, origins=ZOHO_CORS_ORIGINS)
+        return
+    origins = [origin.strip() for origin in CORS_ALLOWED_ORIGINS.split(",") if origin.strip()]
+    CORS(flask_app, origins=origins or ZOHO_CORS_ORIGINS)
+
+
+def _secrets_match(provided, expected):
+    if not provided or not expected:
+        return False
+    provided_bytes = provided.encode("utf-8")
+    expected_bytes = expected.encode("utf-8")
+    if len(provided_bytes) != len(expected_bytes):
+        return False
+    return hmac.compare_digest(provided_bytes, expected_bytes)
+
+
+def _extract_request_secret():
+    header_key = (request.headers.get("X-API-Key") or "").strip()
+    if header_key:
+        return header_key
+    auth_header = (request.headers.get("Authorization") or "").strip()
+    if auth_header.lower().startswith("bearer "):
+        return auth_header[7:].strip()
+    return ""
+
+
+def require_call_api_auth():
+    if not CALL_API_SECRET:
+        return None
+    if _secrets_match(_extract_request_secret(), CALL_API_SECRET):
+        return None
+    return jsonify({"success": False, "error": "Unauthorized"}), 401
+
+
+_configure_cors(app)
 
 
 def create_tikal_client():
@@ -65,6 +122,10 @@ def create_call():
         "custom2": "campaign_456"
     }
     """
+    auth_error = require_call_api_auth()
+    if auth_error:
+        return auth_error
+
     try:
         data = request.get_json()
         

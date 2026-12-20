@@ -5,10 +5,10 @@
 ### ✅ Что сделано:
 
 1. **Credentials настроены:**
-   - ✅ Client ID: `1000.7BKSICU17Y779QXYR48WUEKT2RLAGZ`
-   - ✅ Client Secret: `268690660edd71171b9760bfcc070e3411e37b2dd8`
+   - ✅ Client ID: хранится в `config.py` / переменных окружения
+   - ✅ Client Secret: хранится в `config.py` / переменных окружения
    - ✅ Access Token: обновляется автоматически
-   - ✅ Refresh Token: `1000.9a4f752884ddb8d9e85d655976fbab42.d813a07a575a06fb33693f86e095dd91`
+   - ✅ Refresh Token: хранится в `config.py` / переменных окружения
    - ✅ API Domain: `https://www.zohoapis.com`
 
 2. **Подключение протестировано:**
